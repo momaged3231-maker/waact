@@ -4,14 +4,11 @@
     "api/index.py": {
       "includeFiles": "backend/dashboard/templates/**/*",
       "maxDuration": 60
-    },
-    "api/sync.js": {
-      "maxDuration": 120
     }
   },
   "rewrites": [
     {
-      "source": "/((?!api/sync).*)",
+      "source": "/((?!api/index).*)",
       "destination": "/api/index"
     }
   ],
