@@ -47,7 +47,7 @@ jobs:
               r = client.get("/api/health")
               assert r.status_code == 200, r.text
               j = r.json()
-              assert j.get("database") == "connected", j
+              assert j.get("status") == "healthy", j
               print("HEALTH OK:", j)
           PY
 
