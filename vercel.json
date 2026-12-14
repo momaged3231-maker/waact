@@ -6,8 +6,7 @@
       "maxDuration": 60
     },
     "api/sync.js": {
-      "maxDuration": 120,
-      "memory": 1769
+      "maxDuration": 120
     }
   },
   "rewrites": [
