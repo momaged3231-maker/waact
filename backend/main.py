@@ -80,18 +80,50 @@ def radius_reminders_job():
     asyncio.run(_radius_reminders_job())
 
 
+async def _followups_job():
+    from database.db import SessionLocal
+    from workflows.followups import followup_engine
+
+    db = SessionLocal()
+    try:
+        result = await followup_engine.process_due_followups(db)
+        print(f"[SCHEDULER] Follow-ups: {result}")
+    except Exception as e:
+        print(f"[SCHEDULER] Follow-ups error: {e}")
+    finally:
+        db.close()
+
+
+def followups_job():
+    asyncio.run(_followups_job())
+
+
+def _scheduler_enabled() -> bool:
+    """APScheduler only runs in long-lived processes (local/Docker).
+    On Vercel serverless, cron endpoints replace it."""
+    override = os.getenv("RUN_SCHEDULER")
+    if override is not None:
+        return override.lower() == "true"
+    return os.getenv("VERCEL") != "1"
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
 
-    scheduler.add_job(generate_reports_job, "interval", hours=6, id="reports_6h")
-    scheduler.add_job(radius_reminders_job, "interval", hours=6, id="radius_reminders_6h")
-    scheduler.start()
+    if _scheduler_enabled():
+        scheduler.add_job(generate_reports_job, "interval", hours=6, id="reports_6h")
+        scheduler.add_job(radius_reminders_job, "interval", hours=6, id="radius_reminders_6h")
+        scheduler.add_job(followups_job, "cron", hour=config.FOLLOWUP_HOUR, id="followups_daily")
+        scheduler.start()
+    else:
+        print("[WAACT] Scheduler disabled (serverless mode) — cron endpoints active.")
 
     print(f"[WAACT] System initialized. Dashboard: {config.APP_URL}")
     yield
 
-    scheduler.shutdown(wait=False)
+    if scheduler.running:
+        scheduler.shutdown(wait=False)
 
 
 app = FastAPI(
@@ -139,9 +171,11 @@ async def login_page(request: Request):
 
 
 @app.post("/login")
-async def login(username: str = Form(...), password: str = Form(...)):
+async def login(request: Request, username: str = Form(...), password: str = Form(...)):
     if not config.AUTH_ENABLED:
         return RedirectResponse(url="/", status_code=303)
+    if _login_rate_limited(_client_ip(request)):
+        return HTMLResponse("<h3 style='font-family:Arial;color:#c00'>محاولات كثيرة — انتظر 5 دقائق</h3><a href='/login'>رجوع</a>", status_code=429)
     from database.db import SessionLocal
     from database.models import User
     from auth import ensure_default_user, verify_password, make_session_token, log_audit
@@ -168,6 +202,55 @@ async def logout():
     response = RedirectResponse(url="/login", status_code=303)
     response.delete_cookie("waact_auth")
     return response
+
+
+# ---------- Cron endpoints (Vercel Cron / external pinger) ----------
+
+_login_attempts: dict[str, list[float]] = {}
+
+
+def _client_ip(request: Request) -> str:
+    fwd = request.headers.get("x-forwarded-for")
+    if fwd:
+        return fwd.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _login_rate_limited(ip: str) -> bool:
+    import time
+    now = time.time()
+    window = 300  # 5 minutes
+    attempts = [t for t in _login_attempts.get(ip, []) if now - t < window]
+    limited = len(attempts) >= 8
+    attempts.append(now)
+    _login_attempts[ip] = attempts[-20:]
+    return limited
+
+
+def _check_cron_secret(request: Request, secret: str | None) -> bool:
+    expected = os.getenv("CRON_SECRET", "")
+    if not expected:
+        return True  # not configured — allow (local dev)
+    auth = request.headers.get("authorization", "")
+    if auth == f"Bearer {expected}":
+        return True
+    return secret == expected
+
+
+@app.get("/api/cron/reports")
+async def cron_reports(request: Request, secret: str | None = None):
+    if not _check_cron_secret(request, secret):
+        return JSONResponse(status_code=401, content={"error": "Unauthorized"})
+    generate_reports_job()
+    return {"ok": True, "job": "reports"}
+
+
+@app.get("/api/cron/followups")
+async def cron_followups(request: Request, secret: str | None = None):
+    if not _check_cron_secret(request, secret):
+        return JSONResponse(status_code=401, content={"error": "Unauthorized"})
+    await _followups_job()
+    return {"ok": True, "job": "followups"}
 
 static_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static")
 if os.path.exists(static_dir):

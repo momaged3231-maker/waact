@@ -1,16 +1,51 @@
+# Environment / secrets
 backend/.env
-backend/.env.codespaces
+backend/.env.*
+!backend/.env.example
+!backend/.env.codespaces.example
+whatsapp-connector/.env
+whatsapp-connector/.env.*
+!whatsapp-connector/.env.example
+!whatsapp-connector/.env.codespaces.example
+.env
+.env.*
+!.env.example
+
+# App settings with credentials
 backend/ai_settings.json
 backend/radius_settings.json
 backend/router_auto_settings.json
+
+# Databases
 backend/waact.db
 backend/waact.db-*
+*.db
+*.db-journal
+*.sqlite3
+chroma_db/
 backend/chroma_db/
-whatsapp-connector/.env
+
+# WhatsApp connector runtime artifacts
 whatsapp-connector/session-data/
-whatsapp-connector/node_modules/
-whatsapp-connector/.env.codespaces
-.vercel/
-*.log
+whatsapp-connector/.wwebjs_auth/
+whatsapp-connector/.wwebjs_cache/
+node_modules/
+
+# Wheels / binaries
+*.whl
+*.egg-info/
 __pycache__/
 *.pyc
+*.pyo
+
+# Deploy tooling
+.vercel/
+.venv*/
+venv/
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db

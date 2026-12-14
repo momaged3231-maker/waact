@@ -1,4 +1,5 @@
 import os
+import sys
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -20,7 +21,9 @@ class Config:
     CHROMA_COLLECTION = os.getenv("CHROMA_COLLECTION", "knowledge_base")
 
     WHATSAPP_WEBHOOK_SECRET = os.getenv("WHATSAPP_WEBHOOK_SECRET", "")
-    WHATSAPP_CONNECTOR_URL = os.getenv("WHATSAPP_CONNECTOR_URL", "http://localhost:3001")
+    # Empty URL = queue mode (outbound messages stored in DB; api/sync.js drains them).
+    # Set an explicit URL (e.g. http://localhost:3001) to use the Node connector directly.
+    WHATSAPP_CONNECTOR_URL = os.getenv("WHATSAPP_CONNECTOR_URL", "")
     WHATSAPP_CONNECTOR_API_KEY = os.getenv("WHATSAPP_CONNECTOR_API_KEY", "")
 
     APP_NAME = "WAACT - WhatsApp Automation"
@@ -44,3 +47,23 @@ class Config:
 
 
 config = Config()
+
+# ---------- Production safety guards ----------
+# On a real deployment (DEBUG=false) refuse insecure defaults instead of
+# silently running with known secrets.
+if not config.DEBUG:
+    problems = []
+    if config.SECRET_KEY in ("", "change-this-in-production"):
+        problems.append("SECRET_KEY is still the default value — set a long random string in .env")
+    if not config.AUTH_ENABLED:
+        problems.append("AUTH_ENABLED=false — the dashboard would be open without login. Set AUTH_ENABLED=true")
+    if not config.WHATSAPP_WEBHOOK_SECRET:
+        problems.append("WHATSAPP_WEBHOOK_SECRET is empty — anyone could POST fake messages to your webhook")
+    if problems:
+        print("[CONFIG] Production security check FAILED:", file=sys.stderr)
+        for p in problems:
+            print(f"  - {p}", file=sys.stderr)
+        raise SystemExit(
+            "Refusing to start insecurely. Fix the values above in your environment "
+            "(or set DEBUG=true for local development only)."
+        )

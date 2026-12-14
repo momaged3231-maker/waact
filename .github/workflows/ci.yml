@@ -1,0 +1,68 @@
+name: WAACT CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile all backend Python files
+        run: |
+          cd backend
+          python -m py_compile main.py config.py auth.py automation.py integrations.py \
+            media_intelligence.py radius.py radius_service.py router_discovery.py \
+            router_management.py router_service.py seed_knowledge.py
+          python -m py_compile database/db.py database/models.py \
+            whatsapp/connector.py whatsapp/webhook.py whatsapp/queue.py \
+            workflows/message_flow.py workflows/handoff.py workflows/reporting.py workflows/followups.py \
+            rag/vector_store.py rag/knowledge.py rag/embeddings.py \
+            ai/engine.py ai/memory.py ai/prompts.py ai/providers.py \
+            dashboard/routes.py
+
+      - name: Install runtime deps (smoke import)
+        run: |
+          cd backend
+          pip install --quiet -r requirements.txt
+      - name: App boots (SQLite smoke)
+        env:
+          DEBUG: "true"
+          AUTH_ENABLED: "false"
+          RUN_SCHEDULER: "false"
+        run: |
+          cd backend
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, ".")
+          from main import app
+          from fastapi.testclient import TestClient
+          with TestClient(app) as client:
+              r = client.get("/api/health")
+              assert r.status_code == 200, r.text
+              j = r.json()
+              assert j.get("database") == "connected", j
+              print("HEALTH OK:", j)
+          PY
+
+  node-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Syntax-check serverless functions
+        run: |
+          node --check api/sync.js
+      - name: Syntax-check connector
+        run: |
+          cd whatsapp-connector
+          npm install --omit=dev --ignore-scripts
+          node --check index.js

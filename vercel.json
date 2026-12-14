@@ -1,18 +1,29 @@
 {
-  "version": 2,
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "api/proxy.js": {
-      "maxDuration": 30
+    "api/index.py": {
+      "includeFiles": "backend/dashboard/templates/**/*",
+      "maxDuration": 60
+    },
+    "api/sync.js": {
+      "maxDuration": 120,
+      "memory": 1769
     }
   },
   "rewrites": [
     {
-      "source": "/",
-      "destination": "/api/proxy?path="
+      "source": "/((?!api/sync).*)",
+      "destination": "/api/index"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/reports",
+      "schedule": "0 8 * * *"
     },
     {
-      "source": "/:path*",
-      "destination": "/api/proxy?path=:path*"
+      "path": "/api/cron/followups",
+      "schedule": "0 10 * * *"
     }
   ]
 }

@@ -1,0 +1,46 @@
+# WAACT — التشغيل المحلي أو على VPS
+# الاستخدام:
+#   1) انسخ .env.docker.example إلى .env وعدّل القيم
+#   2) docker compose up -d --build
+#   3) اللوحة: http://localhost:8000 — الكونيكتور: http://localhost:3001
+#
+# لتشغيل Supabase بدل Postgres المحلي: احذف خدمة db وضع DATABASE_URL في .env
+
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=${DATABASE_URL:-sqlite:///./waact.db}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - SECRET_KEY=${SECRET_KEY:-change-me-locally-32chars-min}
+      - DEBUG=${DEBUG:-true}
+      - AUTH_ENABLED=${AUTH_ENABLED:-true}
+      - AUTH_USERNAME=${AUTH_USERNAME:-admin}
+      - AUTH_PASSWORD=${AUTH_PASSWORD:-admin123}
+      - WHATSAPP_WEBHOOK_SECRET=${WHATSAPP_WEBHOOK_SECRET:-waact-secret}
+      - WHATSAPP_CONNECTOR_URL=${WHATSAPP_CONNECTOR_URL:-http://connector:3001}
+      - WHATSAPP_CONNECTOR_API_KEY=${WHATSAPP_CONNECTOR_API_KEY:-}
+      - RUN_SCHEDULER=true
+    volumes:
+      - waact_data:/app/data
+    depends_on:
+      - connector
+    restart: unless-stopped
+
+  connector:
+    build: ./whatsapp-connector
+    ports:
+      - "3001:3001"
+    environment:
+      - BACKEND_URL=http://backend:8000
+      - WEBHOOK_SECRET=${WHATSAPP_WEBHOOK_SECRET:-waact-secret}
+      - CONNECTOR_API_KEY=${WHATSAPP_CONNECTOR_API_KEY:-}
+    volumes:
+      - waact_session:/app/session-data
+    restart: unless-stopped
+
+volumes:
+  waact_data:
+  waact_session:

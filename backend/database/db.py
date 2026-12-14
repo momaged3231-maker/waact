@@ -2,10 +2,31 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
 from config import config
 
+
+def _normalized_database_url(url: str) -> str:
+    """Normalize DB URLs: postgres:// -> postgresql+psycopg:// (Supabase/Neon ready)."""
+    if url.startswith("postgres://"):
+        url = url.replace("postgres://", "postgresql://", 1)
+    if url.startswith("postgresql://"):
+        url = url.replace("postgresql://", "postgresql+psycopg://", 1)
+    return url
+
+
+def _engine_connect_args(url: str) -> dict:
+    if "sqlite" in url:
+        return {"check_same_thread": False}
+    args = {}
+    if "sslmode=" not in url:
+        args["sslmode"] = "require"
+    args["connect_timeout"] = 15
+    return args
+
+
 engine = create_engine(
-    config.DATABASE_URL,
-    connect_args={"check_same_thread": False} if "sqlite" in config.DATABASE_URL else {},
-    echo=config.DEBUG,
+    _normalized_database_url(config.DATABASE_URL),
+    connect_args=_engine_connect_args(config.DATABASE_URL),
+    echo=False,
+    pool_pre_ping=True,
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -48,6 +69,7 @@ def init_db():
         AutomationLog,
         ExternalWebhook,
     )
+    from whatsapp.queue import WaactOutboundQueue, WaactConnectorState, WaactLock
 
     Base.metadata.create_all(bind=engine)
     ensure_sqlite_columns()

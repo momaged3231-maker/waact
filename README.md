@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # WAACT - WhatsApp Automation System (نظام أتمتة الواتساب الذكي)
 
 Current release: MVP V1.3
@@ -199,7 +198,27 @@ Count Messages → Count New Customers → Count Leads
 - Node.js 18+
 - OpenAI API Key
 
-### Quick Start
+### Quick Start — Vercel (موصى به)
+النظام الكامل يعمل على Vercel: اللوحة + AI + RAG على Supabase + واتساب حي عبر دالة مزامنة خادمية.
+
+**الدليل الكامل خطوة بخطوة: [`DEPLOY.md`](DEPLOY.md)**
+
+```bash
+# بعد ربط المستودع بـ Vercel وإضافة متغيرات البيئة:
+# 1) Deploy من لوحة Vercel
+# 2) cron-job.org كل دقيقة على: /api/sync?secret=CRON_SECRET
+# 3) امسح QR من صفحة /settings
+```
+
+### Quick Start — Local (Docker)
+```bash
+cp backend/.env.docker.example backend/.env
+# عدّل القيم ثم:
+docker compose up -d --build
+# اللوحة: http://localhost:8000 — الكونيكتور (QR): http://localhost:3001
+```
+
+### Quick Start — Local (بدون Docker)
 ```bash
 # 1. Install Python dependencies
 cd backend
@@ -307,7 +326,3 @@ waact/
 - [ ] **Audit Log** - Full system audit trail
 - [ ] **Rate Limiting** - Anti-spam protection
 - [ ] **Message Templates** - Pre-approved WhatsApp templates
-=======
-# waact
-waact
->>>>>>> d057a795153e9a137eb2658965662836ce6c24be
